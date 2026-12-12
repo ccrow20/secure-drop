@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+
+from cmd import Cmd
+
+import socket
+import registration
+import contacts
+import sys
+import threading
+import network
+import transfer
+
+class Shell(Cmd):
+    prompt = "secure_drop> "
+
+    def __init__(self, user):
+        super().__init__()
+        self.user = user
+
+    def do_add(self, arg):
+        """Add a contact"""
+        contacts.add_contact(self.user["contacts_key"])
+
+    def do_list(self, arg):
+        """List Online Contacts"""
+        contacts.list_online(self.user)
+
+    def do_send(self, arg):
+        """Send File"""
+        parts = arg.split()
+        if len(parts) != 2:
+            print("Usage: send <email> <file>")
+            return
+        email, filepath = parts
+        transfer.send_file(self.user, email, filepath)
+
+    def do_delete(self, arg):
+        """Delete current account"""
+
+    def precmd(self, line):
+        if transfer.pending["waiting"]:
+            transfer.pending["answer"] = line.strip().lower()
+            transfer.pending["event"].set()
+            return ""
+        return line
+
+    def emptyline(self):
+        pass
+
+    def do_exit(self, arg):
+        """Exit the shell"""
+        return True
+
+if __name__ == "__main__": 
+    if registration.has_account() == False:
+        print("No users are registered with this client")
+        while True:
+            command2 = input("Do you want to register a new user(y/n)")
+            if command2 == "y":
+                registration.register_user()
+                print("Passwords Match.\n"
+                "User Registered.\n"
+                "Exiting SecureDrop")
+                sys.exit()
+            elif command2 == "n":
+                sys.exit()
+            else:
+                print("Invalid input")
+    elif registration.has_account() == True:
+        user = registration.login_user()
+        if user == None:
+            sys.exit()
+
+    threading.Thread(target=network.listen_for_broadcast, args=(user,), daemon=True).start()
+    threading.Thread(target=network.ssl_listener, args=(user,), daemon=True).start()
+    Shell(user).cmdloop()
