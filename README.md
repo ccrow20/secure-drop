@@ -39,3 +39,4 @@
     each time
 - Program assumes CA is trusted
 - Passphrase is hard coded into registration.py at the top
+- Uses a test CA, would need to connect it to a real one for proper use
